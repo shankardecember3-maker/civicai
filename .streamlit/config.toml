@@ -1,0 +1,11 @@
+# Forces the same light look on every device (even if Windows/phone is in dark mode)
+[theme]
+base = "light"
+primaryColor = "#5C4033"
+backgroundColor = "#F5EFE6"
+secondaryBackgroundColor = "#EBE2D3"
+textColor = "#2B211A"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
