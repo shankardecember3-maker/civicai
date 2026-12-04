@@ -1,7 +1,12 @@
 """Passwords, login and registration."""
+import hashlib
 import re
+import secrets
+from datetime import datetime, timedelta
 
 import bcrypt
+
+from config import REMEMBER_DAYS
 
 from database.db import execute, get_conn, log_activity, query_one
 
@@ -106,5 +111,55 @@ def change_password(user_id: int, old_password: str, new_password: str):
     if new_password == old_password:
         return False, "The new password must be different."
     execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(new_password), user_id))
+    revoke_all_tokens(user_id)   # a password change signs the user out of every other phone
     log_activity(user_id, "password_changed", "user", user_id)
     return True, "Password changed."
+
+
+# ---------------------------------------------------------------- "stay signed in"
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _stamp(dt: datetime) -> str:
+    return dt.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def create_remember_token(user_id: int) -> str:
+    """Make a long random token for this device. Only its hash is stored in the database."""
+    token = secrets.token_urlsafe(32)
+    execute(
+        "INSERT INTO auth_tokens (user_id, token_hash, expires_at) VALUES (?,?,?)",
+        (user_id, _hash_token(token), _stamp(datetime.now() + timedelta(days=REMEMBER_DAYS))),
+    )
+    return token
+
+
+def user_from_token(token: str):
+    """Returns the user dictionary for a valid, unexpired token (and extends its life), else None."""
+    if not token or len(token) > 200:
+        return None
+    th = _hash_token(token)
+    row = query_one("SELECT * FROM auth_tokens WHERE token_hash = ?", (th,))
+    if not row:
+        return None
+    now = datetime.now()
+    if row["expires_at"] < _stamp(now):
+        execute("DELETE FROM auth_tokens WHERE id = ?", (row["id"],))
+        return None
+    user = query_one("SELECT * FROM users WHERE id = ? AND is_active = 1", (row["user_id"],))
+    if not user:
+        return None
+    execute("UPDATE auth_tokens SET last_used_at = ?, expires_at = ? WHERE id = ?",
+            (_stamp(now), _stamp(now + timedelta(days=REMEMBER_DAYS)), row["id"]))
+    user.pop("password_hash")
+    return user
+
+
+def revoke_token(token: str) -> None:
+    if token:
+        execute("DELETE FROM auth_tokens WHERE token_hash = ?", (_hash_token(token),))
+
+
+def revoke_all_tokens(user_id: int) -> None:
+    execute("DELETE FROM auth_tokens WHERE user_id = ?", (user_id,))

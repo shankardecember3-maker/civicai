@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CivicAI</title>
+<meta name="theme-color" content="#5C4033">
+<meta name="description" content="Residential society maintenance complaints, handled intelligently.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CivicAI">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  html, body { margin: 0; height: 100%; background: #F5EFE6; overflow: hidden; }
+  #app { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #F5EFE6;
+         padding-top: env(safe-area-inset-top); box-sizing: border-box; }
+  #splash { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; background: #F5EFE6;
+            color: #2B211A; font-family: system-ui, sans-serif; transition: opacity .35s; }
+  #splash img { width: 96px; height: 96px; border-radius: 22px; }
+  #splash h1 { margin: 14px 0 4px; font-size: 26px; letter-spacing: .5px; }
+  #splash p { margin: 0; color: #6b5b4e; font-size: 14px; }
+  #slow { display: none; margin-top: 18px; font-size: 14px; }
+  #slow a { color: #5C4033; font-weight: 600; }
+  .bar { width: 120px; height: 4px; margin: 18px auto 0; background: #EBE2D3; border-radius: 4px; overflow: hidden; }
+  .bar i { display: block; width: 40%; height: 100%; background: #5C4033; animation: slide 1.1s infinite ease-in-out; }
+  @keyframes slide { 0% { margin-left: -40%; } 100% { margin-left: 100%; } }
+</style>
+</head>
+<body>
+<div id="splash">
+  <div>
+    <img src="icons/icon-192.png" alt="">
+    <h1>CivicAI</h1>
+    <p id="msg">Opening your society...</p>
+    <div class="bar"><i></i></div>
+    <div id="slow">Taking a while - the server may be waking up.<br><a id="direct" href="#">Open in browser instead</a></div>
+  </div>
+</div>
+<iframe id="app" title="CivicAI" allow="camera; microphone; clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe>
+<script src="config.js"></script>
+<script>
+  const url = window.CIVICAI_APP_URL || "";
+  const frame = document.getElementById("app"), splash = document.getElementById("splash");
+  if (!url || url.includes("YOUR-APP-NAME")) {
+    document.getElementById("msg").textContent = "Setup needed: put your Streamlit app address in docs/config.js";
+    frame.remove();
+    document.querySelector(".bar").remove();
+  } else {
+    document.getElementById("direct").href = url;
+    const slow = setTimeout(() => { document.getElementById("slow").style.display = "block"; }, 12000);
+    frame.addEventListener("load", () => { clearTimeout(slow); splash.style.opacity = 0; setTimeout(() => splash.remove(), 400); });
+    frame.src = url + (url.includes("?") ? "&" : "?") + "embed=true";
+  }
+  if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+</script>
+</body>
+</html>

@@ -50,3 +50,6 @@ ESCALATE_AFTER_OVERDUE_FRACTION = 0.5   # overdue by more than half the normal t
 
 # ---- Duplicate detection ----
 DUPLICATE_THRESHOLD = 0.45   # 0 to 1. Lower = flags more pairs.
+
+# How long a phone stays signed in after the last visit (sliding window)
+REMEMBER_DAYS = int(os.getenv("REMEMBER_DAYS", "30"))

@@ -9,6 +9,7 @@ from database.seed import seed
 from services import auth, escalation
 from services import notifications as nt
 from ui.components import live_banner
+from ui import remember
 from ui.styles import inject_css
 from views import admin, resident, worker
 
@@ -19,7 +20,18 @@ inject_css()
 init_db()
 if not query("SELECT id FROM users LIMIT 1"):
     if DEMO_MODE:
-        seed()
+        # First start of a demo: accounts plus 14 fictional complaints so no screen looks empty.
+        from services import ai_service
+        _key = ai_service.GEMINI_API_KEY
+        try:
+            from database.demo_data import build      # importing it switches Gemini off while it builds...
+            build()
+        except Exception:
+            init_db()
+            if not query("SELECT id FROM users LIMIT 1"):
+                seed()                                # ...fall back to accounts only if the full demo fails
+        finally:
+            ai_service.GEMINI_API_KEY = _key          # ...so switch it back on for the running app
     else:
         st.error("No administrator exists yet. Stop the app and run:  python -m database.seed --minimal")
         st.stop()
@@ -35,11 +47,16 @@ def login_screen() -> None:
         with st.form("login"):
             email = st.text_input("Email")
             password = st.text_input("Password", type="password")
+            keep = st.checkbox("Keep me signed in on this phone", value=True)
             go = st.form_submit_button("Log in")
         if go:
             user = auth.login(email, password)
             if user:
                 st.session_state["user"] = user
+                if keep:   # the next run stores this token in the browser
+                    token = auth.create_remember_token(user["id"])
+                    st.session_state["token"] = token
+                    st.session_state["pending_store"] = token
                 st.rerun()
             else:
                 st.error("Wrong email or password.")
@@ -78,16 +95,44 @@ def header(user: dict) -> None:
             new = st.text_input("New password (min 8 characters)", type="password")
             if st.form_submit_button("Change password"):
                 ok, msg = auth.change_password(user["id"], old, new)
+                if ok and st.session_state.get("token"):   # password change signs out other phones; keep this one
+                    st.session_state["token"] = auth.create_remember_token(user["id"])
+                    remember.save(st.session_state["token"])
                 (st.success if ok else st.error)(msg)
         if st.button("Log out", key="logout"):
+            auth.revoke_token(st.session_state.get("token", ""))
             st.session_state.clear()
+            st.session_state["checked_storage"] = True   # do not auto-restore right after logging out
+            st.session_state["wipe_store"] = True
             st.rerun()
+
+
+def try_saved_login() -> None:
+    """Ask the browser for a saved token. The answer arrives a moment later and re-runs the page."""
+    if st.session_state.get("checked_storage"):
+        return
+    saved = remember.read()
+    if saved is None:
+        return                                   # browser has not answered yet
+    st.session_state["checked_storage"] = True
+    u = auth.user_from_token(saved) if saved else None
+    if u:
+        st.session_state["user"] = u
+        st.session_state["token"] = saved
+        st.rerun()
+    elif saved:
+        st.session_state["wipe_store"] = True    # token expired or revoked: forget it on this phone
 
 
 user = st.session_state.get("user")
 if not user:
+    try_saved_login()
+    if st.session_state.get("wipe_store"):
+        remember.wipe()
     login_screen()
 else:
+    if st.session_state.get("pending_store"):
+        remember.save(st.session_state.pop("pending_store"))
     try:
         escalation.run_checks()   # overdue / unassigned alerts (each fires only once)
     except Exception:

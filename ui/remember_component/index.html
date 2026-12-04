@@ -1,0 +1,23 @@
+<!doctype html>
+<html><body style="margin:0"><script>
+// Tiny Streamlit component: reads / saves / wipes the sign-in token kept in this phone's browser storage.
+const KEY = "civicai_token";
+function send(type, data) { window.parent.postMessage(Object.assign({isStreamlitMessage: true, type: type}, data || {}), "*"); }
+let lastNonce = null;
+window.addEventListener("message", function (ev) {
+  if (!ev.data || ev.data.type !== "streamlit:render") return;
+  const a = ev.data.args || {};
+  if (a.nonce === lastNonce) return;      // act once per request
+  lastNonce = a.nonce;
+  let value = "";
+  try {
+    if (a.action === "read")       value = localStorage.getItem(KEY) || "";
+    else if (a.action === "save")  { localStorage.setItem(KEY, a.token || ""); value = "saved"; }
+    else if (a.action === "wipe")  { localStorage.removeItem(KEY); value = "wiped"; }
+  } catch (e) { value = ""; }
+  send("streamlit:setComponentValue", {value: value, dataType: "json"});
+  send("streamlit:setFrameHeight", {height: 0});
+});
+send("streamlit:componentReady", {apiVersion: 1});
+send("streamlit:setFrameHeight", {height: 0});
+</script></body></html>

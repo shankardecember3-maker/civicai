@@ -55,6 +55,9 @@ python -m database.demo_data        (WARNING: wipes the database and rebuilds th
 
 ## Folder map
 
+`docs/` is the installable app shell (GitHub Pages). `ui/remember*` handles staying signed in.
+
+
 ```
 app.py            entry point, login, navigation
 config.py         settings (categories, time limits, thresholds)
@@ -64,6 +67,12 @@ views/            the three dashboards (resident, worker, admin)
 ui/               theme and reusable components
 .streamlit/       theme colours
 ```
+
+## Mobile app
+
+CivicAI installs on a phone like an app (PWA) and keeps people signed in on their device. See **DEPLOY.md**
+for the steps: deploy to Streamlit Community Cloud, host the `docs/` shell on GitHub Pages, then use
+"Install app" (Android) or "Add to Home Screen" (iPhone).
 
 ## Known limits
 
